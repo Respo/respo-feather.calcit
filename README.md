@@ -5,7 +5,7 @@ Feather icon components for Respo applications written in Calcit.
 
 ### 当前工具链与使用者影响
 
-当前候选版本 0.6.16 配对正式 **Calcit / @calcit/procs 0.51.0**、Respo **0.20.2**、JS-FFI **0.2.27**；已发布 0.6.15 tag 保持原配对。
+当前候选版本 0.6.16 配对正式 **Calcit / @calcit/procs 0.52.0**、Respo **0.20.2**、JS-FFI **0.2.27**；已发布 0.6.15 tag 保持原配对。
 从源码构建时请同步工具链并重新生成 JS。图标库 API 和 Demo 存档格式保持原样。
 0.42.1 效果边界只影响 Demo（`feather.main/*` 补了 `:state` / `:io`），`feather.core` 的公开函数没有效果，调用方不用新增声明。
 
