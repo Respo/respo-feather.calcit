@@ -1,7 +1,7 @@
 
 {} (:calcit-version |0.52.0)
-  :version |0.6.16
-  :dependencies $ {} (|Respo/respo.calcit |0.20.2)
-    |calcit-lang/js-ffi |0.2.27
-  :dev-dependencies $ {} (|Respo/reel.calcit |0.11.13)
-    |Respo/respo-ui.calcit |0.16.8
+  :version |0.6.17
+  :dependencies $ {} (|Respo/respo.calcit |0.20.3)
+    |calcit-lang/js-ffi |0.2.29
+  :dev-dependencies $ {} (|Respo/reel.calcit |0.11.14)
+    |Respo/respo-ui.calcit |0.16.9
