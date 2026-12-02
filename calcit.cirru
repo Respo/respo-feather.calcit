@@ -84,7 +84,7 @@
         'load-icon-names $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn load-icon-names ()
             decode-map-as
-              to-calcit-data $ js/Object.keys $ .-icons (unsafe-coerce feather-icons feather.core/FeatherIconsHost)
+              to-calcit-data $ js/Object.keys $ .-icons (js-cast feather-icons 'feather.core/FeatherIconsHost)
               List String
           :examples $ []
           :schema $ quote $ Fn
@@ -179,9 +179,7 @@
                   (:some v) v
                   (:none) 14
                 obj $ js-get
-                  unsafe-coerce
-                    .-icons $ unsafe-coerce feather-icons FeatherIconsHost
-                    , JsObject
+                  .-icons $ js-cast feather-icons 'FeatherIconsHost
                   , icon-name
               if
                 not $ js-nullish? obj
@@ -195,7 +193,7 @@
                     (:some v) v
                     (:none) ({})
                   :on-click on-click
-                  :innerHTML $ .to-svg (unsafe-coerce obj FeatherIconHost)
+                  :innerHTML $ .to-svg (js-cast obj 'FeatherIconHost)
                     js-object (:width size) (:height size)
                       :color $ match (get opts :color)
                         (:some v) (icon-color-text v)
