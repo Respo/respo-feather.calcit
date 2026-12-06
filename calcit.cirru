@@ -84,7 +84,7 @@
         'load-icon-names $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn load-icon-names ()
             decode-map-as
-              to-calcit-data $ js/Object.keys $ .-icons (js-cast feather-icons 'feather.core/FeatherIconsHost)
+              calcit.js/to-calcit-data $ js/Object.keys $ .-icons (js-cast feather-icons 'feather.core/FeatherIconsHost)
               List String
           :examples $ []
           :schema $ quote $ Fn
@@ -178,7 +178,7 @@
                   non-false-option $ get opts :size
                   (:some v) v
                   (:none) 14
-                obj $ js-get
+                obj $ calcit.js/js-get
                   .-icons $ js-cast feather-icons 'FeatherIconsHost
                   , icon-name
               if
@@ -329,9 +329,9 @@
           :examples $ []
           :schema $ quote $ Fn schema/Op (-> Unit) (:features :js-ffi :state)
         'main! $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn main! () (load-console-formatter!)
+          :code $ quote $ defn main! () (calcit.js/load-console-formatter!)
             println "|Running mode:" $ if config/dev? |dev |release
-            if config/dev? $ load-console-formatter!
+            if config/dev? $ calcit.js/load-console-formatter!
             let
                 storage-key $ match (get config/site :storage-key)
                   (:some lookup-value) lookup-value
