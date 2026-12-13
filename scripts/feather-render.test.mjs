@@ -5,9 +5,7 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, symlink } from 'node:fs/promise
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { _$n__$M_, get, init_tags } from '../js-out/calcit.core.mjs';
-import { invoke_method } from '@calcit/procs';
-import { parse_cirru_edn } from '../js-out/calcit.core.mjs';
+import { _$n__$M_, get, init_tags, option_$o_unwrap, parse_cirru_edn } from '../js-out/calcit.core.mjs';
 import { comp_container, comp_icon_demo } from '../js-out/feather.comp.container.mjs';
 import { comp_icon, comp_i } from '../js-out/feather.core.mjs';
 import { read_store, store, write_store } from '../js-out/feather.schema.mjs';
@@ -188,7 +186,7 @@ test('demo store restores legacy icon data and preserves extension fields', () =
   const tags = init_tags(['icon', 'custom']);
   const raw = parse_cirru_edn('{} (:states ({})) (:icon 42) (:custom |kept)');
   const stored = write_store(read_store(raw));
-  const unwrap = value => invoke_method("unwrap", value);
+  const unwrap = value => option_$o_unwrap(value);
   assert.equal(unwrap(get(stored, tags.icon)), 42);
   assert.equal(unwrap(get(stored, tags.custom)), 'kept');
   assert.match(make_string(comp_container(new_reel(read_store(raw)), () => undefined)), /Copied.*42/);
@@ -200,7 +198,7 @@ test('renders the typed gallery and copies/selects an icon through its real clic
   assert.match(html, /activity/);
   assert.doesNotMatch(html, /No icon:/);
   const tags = init_tags(['event', 'click', 'icon']);
-  const unwrap = value => invoke_method('unwrap', value);
+  const unwrap = value => option_$o_unwrap(value);
   const node = unwrap(component_tree(comp_icon_demo('activity', false)));
   const click = unwrap(get(unwrap(get(node, tags.event)), tags.click));
   const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
