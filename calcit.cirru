@@ -51,7 +51,10 @@
                   hint-fn $ Fn respo.schema/RespoEvent
                     Fn *dispatch-op $ -> Unit
                     -> Unit
-                  copy! $ str |: icon
+                    :features :js-ffi
+                  let
+                      copy-fn $ js-cast copy! $ Fn String (-> Bool)
+                    copy-fn $ str |: icon
                   d! $ schema/Op :exhibit icon
               comp-icon icon
                 {} (:font-size 24)
@@ -59,7 +62,7 @@
                 , nil
               <> icon css-icon-name
           :examples $ []
-          :schema $ quote $ Fn String Bool (-> respo.schema/Component)
+          :schema $ quote $ Fn String Bool (-> respo.schema/Component) (:features :js-ffi)
         'css-cell $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstyle css-cell
             {}
@@ -154,13 +157,17 @@
           :code $ quote $ defunion IconName Tag String
           :examples $ []
           :schema $ quote UnionDef
+        'IconOptionValue $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defunion IconOptionValue Bool Number String Tag (Option String) (List IconOptionValue) (Set IconOptionValue) (Map Tag IconOptionValue)
+          :examples $ []
+          :schema $ quote UnionDef
         'comp-i $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-i (icon size color)
             comp-icon icon
               {} (:size size) (:color color)
               , nil
           :examples $ []
-          :schema $ quote $ Fn IconName Size Color (-> respo.schema/Component) (:generics Size Color)
+          :schema $ quote $ Fn IconName IconOptionValue IconOptionValue (-> respo.schema/Component) (:features :js-ffi)
         'comp-icon $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-icon (icon options on-click)
             let
@@ -168,7 +175,7 @@
                   (:none) ({})
                   (:some raw-options)
                     match
-                      try-decode-map-as raw-options $ Map Dynamic Dynamic
+                      try-decode-map-as raw-options $ Map Tag IconOptionValue
                       (:ok m) m
                       (:err _) (raise "|comp-icon expected options as a map")
                 icon-name $ match icon
@@ -176,35 +183,47 @@
                   (String name) name
                 size $ match
                   non-false-option $ get opts :size
-                  (:some v) v
+                  (:some v)
+                    match (try-decode-map-as v Number)
+                      (:ok n) n
+                      (:err _) 14
                   (:none) 14
                 obj $ calcit.js/js-get
                   .-icons $ js-cast feather-icons 'FeatherIconsHost
                   , icon-name
+                click-opt $ js-nullish->option on-click
               if
                 not $ js-nullish? obj
-                span $ {}
-                  :class-name $ str-spaced style-base $ match
-                    non-false-option $ get opts :class-name
-                    (:some v) v
-                    (:none) |
-                  :style $ match
-                    non-false-option $ get opts :style
-                    (:some v) v
-                    (:none) ({})
-                  :on-click on-click
-                  :innerHTML $ .to-svg (js-cast obj 'FeatherIconHost)
-                    js-object (:width size) (:height size)
-                      :color $ match (get opts :color)
-                        (:some v) (icon-color-text v)
-                        (:none) |blue
+                let
+                    class-opt $ Some $ str-spaced style-base
+                      match
+                        non-false-option $ get opts :class-name
+                        (:some v)
+                          match (try-decode-map-as v String)
+                            (:ok s) s
+                            (:err _) |
+                        (:none) |
+                    style-opt $ Some $ match
+                      non-false-option $ get opts :style
+                      (:some v)
+                        match
+                          try-decode-map-as v $ Map respo.schema/StyleKey respo.schema/CssEntryValue
+                          (:ok m) m
+                          (:err _) ({})
+                      (:none) ({})
+                    html-opt $ Some $ .to-svg (js-cast obj 'FeatherIconHost)
+                      js-object (:width size) (:height size)
+                        :color $ match (get opts :color)
+                          (:some v) (icon-color-text v)
+                          (:none) |blue
+                  span $ respo.schema/DomProps :class-name class-opt :style style-opt :on-click click-opt :innerHTML html-opt
                 do
                   shared/console-error! $ str "|No icon named:" icon-name
                   span
-                    {} (:on-click on-click) (:class-name style-error)
+                    respo.schema/DomProps :on-click click-opt :class-name $ Some style-error
                     <> $ str "|No icon: " icon-name
           :examples $ []
-          :schema $ quote $ Fn IconName Options Handler (-> respo.schema/Component) (:generics Options Handler) (:features :js-ffi)
+          :schema $ quote $ Fn IconName Options (JsNullish respo.schema/EventHandler) (-> respo.schema/Component) (:generics Options) (:features :js-ffi)
         'icon-color-text $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn icon-color-text (color)
             match (nil->option color)
@@ -220,10 +239,17 @@
                         if v (.to-string v) |blue
                       (Symbol v) (.to-string v)
                   (:err _)
-                    match (try-decode-map-as raw 'Unit)
-                      (:ok _) |blue
+                    match
+                      try-decode-map-as raw $ Option String
+                      (:ok opt)
+                        match opt
+                          (:some s) s
+                          (:none) |blue
                       (:err _)
-                        raise "|[Feather/comp-icon] expected color to be a text scalar"
+                        match (try-decode-map-as raw 'Unit)
+                          (:ok _) |blue
+                          (:err _)
+                            raise "|[Feather/comp-icon] expected color to be a text scalar"
           :examples $ []
           :schema $ quote $ Fn ColorInput (-> String) (:generics ColorInput)
           :tests $ []
@@ -242,23 +268,26 @@
                 assert= |blue $ icon-color-text false
                 assert= |blue $ icon-color-text &unit
               :tags $ #{} :regression :unit
-            %{} 'TestEntry (:name |rejects-collections)
-              :code $ quote $ each
-                [] ({}) ([]) (#{})
-                fn (value)
-                  let
-                      rejected? $ ref false
-                    try (icon-color-text value)
-                      fn (error)
-                        assert= "|[Feather/comp-icon] expected color to be a text scalar" error
-                        reset! rejected? true
-                    assert |collection-color-rejected $ deref rejected?
-              :tags $ #{} :regression :unit
             %{} 'TestEntry (:name |preserves-unicode-and-number-text)
               :code $ quote $ do
                 assert= "|蓝色😀" $ icon-color-text "|蓝色😀"
                 assert= |12.5 $ icon-color-text 12.5
                 assert= |-2 $ icon-color-text -2
+              :tags $ #{} :regression :unit
+            %{} 'TestEntry (:name |rejects-collections)
+              :code $ quote $ each
+                assert-type
+                  [] ({}) ([]) (#{})
+                  List IconOptionValue
+                fn (value)
+                  hint-fn $ Fn IconOptionValue $ -> Unit
+                  let
+                      rejected? $ try
+                        do (icon-color-text value) false
+                        fn (error)
+                          assert= "|[Feather/comp-icon] expected color to be a text scalar" error
+                          , true
+                    assert |collection-color-rejected rejected?
               :tags $ #{} :regression :unit
         'non-false-option $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn non-false-option (opt)
@@ -339,7 +368,11 @@
                 raw $ browser/storage-get storage-key
               match raw
                 (:some value)
-                  dispatch! $ schema/Op :hydrate-storage $ schema/read-store (parse-cirru-edn value)
+                  match (edn:parse value)
+                    (:ok parsed)
+                      dispatch! $ schema/Op :hydrate-storage $ schema/read-store parsed
+                    (:err reason)
+                      raise $ str "|Failed to parse Feather storage: " reason
                 (:none) &unit
             render-app!
             add-watch! *reel :changes $ fn (reel prev) (render-app!)
@@ -389,8 +422,13 @@
                 do (remove-watch! *reel :changes) (clear-cache!)
                   add-watch! *reel :changes $ fn (reel prev) (render-app!)
                   reset! *reel $ reloaded-reel
-                  hud! |ok~ |Ok
-              (:some err) (hud! |error err)
+                  let
+                      hud-fn $ js-cast hud! $ Fn String String (-> Unit)
+                    hud-fn |ok~ |Ok
+              (:some err)
+                let
+                    hud-err $ js-cast hud! $ Fn String JsObject (-> Unit)
+                  hud-err |error err
             , &unit
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
@@ -446,45 +484,105 @@
       :defs $ {}
         'DemoStore $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstruct DemoStore
-            :states $ Map Dynamic Dynamic
+            :states $ Map Tag respo.schema/StateValue
             :icon $ Option String
-            :extra $ Map Dynamic Dynamic
+            :extra $ Map StoreValue StoreValue
           :examples $ []
           :schema $ quote StructDef
         'Op $ %{} 'CodeEntry
           :doc "|Dispatch Op of the Feather demo, bound to the :dispatch-op type slot. Reel controls go through on-control! instead."
           :code $ quote $ defenum Op
-            :states (List respo.schema/CoordKey) Dynamic
+            :states (List respo.schema/CoordKey) respo.schema/StateValue
             :hydrate-storage feather.schema/DemoStore
             :exhibit String
           :examples $ []
           :schema $ quote EnumDef
+        'StoreValue $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defunion StoreValue Bool Number String Tag Symbol (Option StoreValue) (List StoreValue) (Set StoreValue) (Map StoreValue StoreValue)
+          :examples $ []
+          :schema $ quote UnionDef
+        'edn->state-value $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn edn->state-value (v)
+            match v
+              (:nil) None
+              (:bool b) b
+              (:number n) n
+              (:string s) s
+              (:tag t) (to-tag t)
+              (:symbol s) (to-symbol s)
+              (:list xs) (map xs edn->state-value)
+              (:set xs)
+                let
+                    init $ assert-type (#{}) (Set StoreValue)
+                  foldl (.to-list xs) init $ fn (acc item)
+                    include acc $ edn->state-value item
+              (:map m)
+                let
+                    init $ assert-type ({}) (Map StoreValue StoreValue)
+                  foldl m init $ fn (acc pair)
+                    assoc acc
+                      edn->state-value $ &list:nth pair 0
+                      edn->state-value $ &list:nth pair 1
+          :examples $ []
+          :schema $ quote $ Fn EdnValue (-> StoreValue)
         'read-store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn read-store (raw)
             let
-                data $ decode-map-as raw $ Map Dynamic Dynamic
-                states $ decode-map-as
-                  match (get data :states)
-                    (:some raw-states)
-                      match (nil->option raw-states)
-                        (:none) ({})
-                        (:some non-nil-states)
-                          match (try-decode-map-as non-nil-states 'Bool)
-                            (:ok b)
-                              if b non-nil-states $ {}
-                            (:err _) non-nil-states
-                    (:none) ({})
-                  Map Dynamic Dynamic
+                data $ match (try-decode-map-as raw EdnValue)
+                  (:ok edn-val)
+                    match edn-val
+                      (:map entries)
+                        let
+                            init $ {}
+                          foldl entries init $ fn (acc pair)
+                            assoc acc
+                              edn->state-value $ &list:nth pair 0
+                              edn->state-value $ &list:nth pair 1
+                      _ $ raise "|Feather storage expected a map"
+                  (:err _)
+                    match
+                      try-decode-map-as raw $ Map StoreValue StoreValue
+                      (:ok m) m
+                      (:err _) (raise "|Feather storage expected a map")
+                states $ match (get data :states)
+                  (:none) ({})
+                  (:some v)
+                    match
+                      try-decode-map-as v $ Map Tag StoreValue
+                      (:ok sm)
+                        let
+                            init $ {}
+                          foldl sm init $ fn (acc pair)
+                            assoc acc (&list:nth pair 0) (&list:nth pair 1)
+                      (:err _)
+                        match (try-decode-map-as v Bool)
+                          (:ok b)
+                            if b (raise "|Feather storage expected :states to be a map") ({})
+                          (:err _)
+                            match
+                              try-decode-map-as v $ Option StoreValue
+                              (:ok opt)
+                                match opt
+                                  (:none) ({})
+                                  (:some _) (raise "|Feather storage expected :states to be a map")
+                              (:err _) (raise "|Feather storage expected :states to be a map")
                 icon $ match (get data :icon)
                   (:none) None
-                  (:some value)
-                    match (nil->option value)
-                      (:none) None
-                      (:some icon-value)
-                        Some $ str icon-value
+                  (:some v)
+                    match (try-decode-map-as v String)
+                      (:ok s) (Some s)
+                      (:err _)
+                        match (try-decode-map-as v Tag)
+                          (:ok t)
+                            Some $ .to-string t
+                          (:err _)
+                            match (try-decode-map-as v Number)
+                              (:ok n)
+                                Some $ str n
+                              (:err _) None
               DemoStore :states states :icon icon :extra $ dissoc data :states
           :examples $ []
-          :schema $ quote $ Fn Input (-> DemoStore) (:generics Input)
+          :schema $ quote $ Fn Raw (-> DemoStore) (:generics Raw)
         'store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def store
             DemoStore :states
@@ -495,15 +593,19 @@
         'write-store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn write-store (store)
             let
-                data $ assoc (:extra store) :states $ :states store
+                seed $ assert-type ({}) (Map respo.schema/StateValue respo.schema/StateValue)
+                base $ foldl (:extra store) seed $ fn (acc pair)
+                  assoc acc (&list:nth pair 0) (&list:nth pair 1)
+                states-map $ foldl (:states store) seed $ fn (acc pair)
+                  assoc acc (&list:nth pair 0) (&list:nth pair 1)
+                data $ assoc base :states states-map
               match (:icon store)
                 (:some icon)
                   if (contains? data :icon) data $ assoc data :icon icon
                 (:none) data
           :examples $ []
           :schema $ quote $ Fn DemoStore
-            -> $ Map Dynamic Dynamic
-            :open :reflect
+            -> $ Map respo.schema/StateValue respo.schema/StateValue
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns feather.schema
     'feather.updater $ %{} 'FileEntry
@@ -512,9 +614,7 @@
           :code $ quote $ defn updater (store op op-id op-time)
             match op
               (:states cursor state)
-                assoc store :states $ decode-map-as
-                  respo.cursor/update-state-tree (:states store) cursor state
-                  Map Dynamic Dynamic
+                assoc store :states $ update-states (:states store) cursor state
               (:hydrate-storage data) data
               (:exhibit icon)
                 struct-with store
