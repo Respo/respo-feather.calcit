@@ -339,7 +339,10 @@
                 raw $ browser/storage-get storage-key
               match raw
                 (:some value)
-                  dispatch! $ schema/Op :hydrate-storage $ schema/read-store (parse-cirru-edn value)
+                  match (edn:parse value)
+                    (:ok parsed)
+                      dispatch! $ schema/Op :hydrate-storage $ schema/read-store parsed
+                    (:err _) &unit
                 (:none) &unit
             render-app!
             add-watch! *reel :changes $ fn (reel prev) (render-app!)
@@ -446,80 +449,144 @@
       :defs $ {}
         'DemoStore $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstruct DemoStore
-            :states $ Map Dynamic Dynamic
+            :states $ Map Any Any
             :icon $ Option String
-            :extra $ Map Dynamic Dynamic
+            :extra $ Map Any Any
           :examples $ []
           :schema $ quote StructDef
         'Op $ %{} 'CodeEntry
           :doc "|Dispatch Op of the Feather demo, bound to the :dispatch-op type slot. Reel controls go through on-control! instead."
           :code $ quote $ defenum Op
-            :states (List respo.schema/CoordKey) Dynamic
+            :states (List respo.schema/CoordKey) Any
             :hydrate-storage feather.schema/DemoStore
             :exhibit String
           :examples $ []
           :schema $ quote EnumDef
+        'edn->any $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn edn->any (v)
+            match v
+              (:nil) (any:box nil)
+              (:bool b) (any:box b)
+              (:number n) (any:box n)
+              (:string s) (any:box s)
+              (:tag t)
+                cond
+                    = t |states
+                    any:box :states
+                  (= t |cursor) (any:box :cursor)
+                  (= t |data) (any:box :data)
+                  (= t |icon) (any:box :icon)
+                  (= t |reel) (any:box :reel)
+                  true $ any:box t
+              (:symbol s)
+                any:box $ turn-symbol s
+              (:list xs)
+                any:box $ map xs edn->any
+              (:set xs)
+                let
+                    init $ #{}
+                  any:box $ foldl xs init $ fn (acc x)
+                    include acc $ edn->any x
+              (:map m)
+                let
+                    init $ {}
+                  any:box $ foldl m init $ fn (acc pair)
+                    assoc acc
+                      edn->any $ &list:nth pair 0
+                      edn->any $ &list:nth pair 1
+          :examples $ []
+          :schema $ quote $ Fn EdnValue (-> Any)
         'read-store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn read-store (raw)
-            let
-                data $ decode-map-as raw $ Map Dynamic Dynamic
-                states $ decode-map-as
-                  match (get data :states)
-                    (:some raw-states)
-                      match (nil->option raw-states)
-                        (:none) ({})
-                        (:some non-nil-states)
-                          match (try-decode-map-as non-nil-states 'Bool)
-                            (:ok b)
-                              if b non-nil-states $ {}
-                            (:err _) non-nil-states
-                    (:none) ({})
-                  Map Dynamic Dynamic
-                icon $ match (get data :icon)
-                  (:none) None
-                  (:some value)
-                    match (nil->option value)
+            match raw
+              (:map entries)
+                let
+                    init $ {}
+                    data $ foldl entries init $ fn (acc pair)
+                      assoc acc
+                        edn->any $ &list:nth pair 0
+                        edn->any $ &list:nth pair 1
+                    states $ match
+                      get entries $ EdnValue :tag |states
+                      (:some v)
+                        match v
+                          (:map sm)
+                            let
+                                s-init $ {}
+                              foldl sm s-init $ fn (acc pair)
+                                assoc acc
+                                  edn->any $ &list:nth pair 0
+                                  edn->any $ &list:nth pair 1
+                          _ $ {}
+                      (:none) ({})
+                    icon $ match
+                      get entries $ EdnValue :tag |icon
+                      (:some v)
+                        match v
+                          (:string s) (Some s)
+                          (:tag t) (Some t)
+                          (:number n)
+                            Some $ str n
+                          _ None
                       (:none) None
-                      (:some icon-value)
-                        Some $ str icon-value
-              DemoStore :states states :icon icon :extra $ dissoc data :states
+                  DemoStore :states states :icon icon :extra $ dissoc data $ any:box :states
+              _ store
           :examples $ []
-          :schema $ quote $ Fn Input (-> DemoStore) (:generics Input)
+          :schema $ quote $ Fn EdnValue (-> DemoStore)
         'store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def store
             DemoStore :states
-              {} $ :cursor $ []
+              {} $
+                any:box :cursor
+                any:box $ assert-type ([]) (List respo.schema/CoordKey)
               , :icon None :extra $ {}
           :examples $ []
           :schema $ quote DemoStore
         'write-store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn write-store (store)
             let
-                data $ assoc (:extra store) :states $ :states store
+                data $ assoc (:extra store) (any:box :states)
+                  any:box $ :states store
               match (:icon store)
                 (:some icon)
-                  if (contains? data :icon) data $ assoc data :icon icon
+                  if
+                    contains? data $ any:box :icon
+                    , data $ assoc data (any:box :icon) (any:box icon)
                 (:none) data
           :examples $ []
           :schema $ quote $ Fn DemoStore
-            -> $ Map Dynamic Dynamic
-            :open :reflect
+            -> $ Map Any Any
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns feather.schema
     'feather.updater $ %{} 'FileEntry
-      :defs $ {} $ 'updater
-        %{} 'CodeEntry (:doc |)
+      :defs $ {}
+        'update-state-tree-any $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn update-state-tree-any (states cursor new-state)
+            if (empty? cursor)
+              assoc states (any:box :data) new-state
+              let
+                  key $ any:box $ &list:nth cursor 0
+                  branch $ match (get states key)
+                    (:some branch-any)
+                      match
+                        any:downcast branch-any $ Map Any Any
+                        (:some branch-map) branch-map
+                        (:none) ({})
+                    (:none) ({})
+                assoc states key $ any:box $ update-state-tree-any branch (&list:rest cursor) new-state
+          :examples $ []
+          :schema $ quote $ Fn (Map Any Any) (List respo.schema/CoordKey) Any
+            -> $ Map Any Any
+        'updater $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn updater (store op op-id op-time)
             match op
               (:states cursor state)
-                assoc store :states $ decode-map-as
-                  respo.cursor/update-state-tree (:states store) cursor state
-                  Map Dynamic Dynamic
+                assoc store :states $ update-state-tree-any (:states store) cursor state
               (:hydrate-storage data) data
               (:exhibit icon)
                 struct-with store
                   :icon $ Some icon
-                  :extra $ dissoc (:extra store) :icon
+                  :extra $ dissoc (:extra store) (any:box :icon)
           :examples $ []
           :schema $ quote $ Fn feather.schema/DemoStore feather.schema/Op String Number (-> feather.schema/DemoStore)
       :ns $ %{} 'NsEntry (:doc |)
