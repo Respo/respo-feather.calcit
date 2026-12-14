@@ -345,7 +345,7 @@
         '*reel $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defref *reel (typed/new-reel schema/store)
           :examples $ []
-          :schema $ quote $ Ref (typed/State schema/Op schema/DemoStore)
+          :schema $ quote $ Ref (typed/State schema/Op schema/DemoStore) (:open :cache)
         'ResolvedOp $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defunion ResolvedOp feather.schema/Op reel.typed/Control
           :examples $ []
