@@ -39,7 +39,7 @@
                   , None
           :examples $ []
           :schema $ quote $ Fn (reel.typed/State schema/Op schema/DemoStore)
-            Fn reel.typed/Control (-> Unit) (:features :state)
+            Fn reel.typed/Control (-> Unit) (:features :io :js-ffi :state)
             -> respo.schema/Component
             :features :js-ffi :state
         'comp-icon-demo $ %{} 'CodeEntry (:doc |)
@@ -345,7 +345,7 @@
         '*reel $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defref *reel (typed/new-reel schema/store)
           :examples $ []
-          :schema $ quote $ Ref (typed/State schema/Op schema/DemoStore) (:open :cache)
+          :schema $ quote $ Ref (typed/State schema/Op schema/DemoStore)
         'ResolvedOp $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defunion ResolvedOp feather.schema/Op reel.typed/Control
           :examples $ []
@@ -354,9 +354,10 @@
           :code $ quote $ defn dispatch! (op)
             when config/dev? $ shared/console-log! $ str |Dispatch: op
             reset! *reel $ next-reel op
+            render-app!
             , &unit
           :examples $ []
-          :schema $ quote $ Fn schema/Op (-> Unit) (:features :js-ffi :state)
+          :schema $ quote $ Fn schema/Op (-> Unit) (:features :io :js-ffi :state)
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! () (calcit.js/load-console-formatter!)
             println "|Running mode:" $ if config/dev? |dev |release
@@ -375,7 +376,6 @@
                       raise $ str "|Failed to parse Feather storage: " reason
                 (:none) &unit
             render-app!
-            add-watch! *reel :changes $ fn (reel prev) (render-app!)
             listen-devtools! |a on-control!
             browser/add-event-listener! |beforeunload $ fn (event) (persist-storage!)
             browser/set-interval! persist-storage! $ * 60 1000
@@ -401,9 +401,10 @@
           :doc "|Applies a Reel panel or shortcut Control to *reel."
           :code $ quote $ defn on-control! (control)
             reset! *reel $ next-reel control
+            render-app!
             , &unit
           :examples $ []
-          :schema $ quote $ Fn typed/Control (-> Unit) (:features :js-ffi :state)
+          :schema $ quote $ Fn typed/Control (-> Unit) (:features :io :js-ffi :state)
         'persist-storage! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn persist-storage! ()
             let
@@ -419,9 +420,9 @@
           :code $ quote $ defn reload! ()
             match (js-nullish->option build-errors)
               (:none)
-                do (remove-watch! *reel :changes) (clear-cache!)
-                  add-watch! *reel :changes $ fn (reel prev) (render-app!)
+                do (clear-cache!)
                   reset! *reel $ reloaded-reel
+                  render-app!
                   let
                       hud-fn $ js-cast hud! $ Fn String String (-> Unit)
                     hud-fn |ok~ |Ok
