@@ -171,7 +171,7 @@
         'comp-icon $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-icon (icon options on-click)
             let
-                opts $ match (nil->option options)
+                opts $ match (js-nullish->option options)
                   (:none) ({})
                   (:some raw-options)
                     match
@@ -226,30 +226,28 @@
           :schema $ quote $ Fn IconName Options (JsNullish respo.schema/EventHandler) (-> respo.schema/Component) (:generics Options) (:features :js-ffi)
         'icon-color-text $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn icon-color-text (color)
-            match (nil->option color)
-              (:none) |blue
-              (:some raw)
-                match (try-decode-map-as raw IconColorScalar)
-                  (:ok scalar)
-                    match scalar
-                      (String v) (.to-string v)
-                      (Tag v) (.to-string v)
-                      (Number v) (.to-string v)
-                      (Bool v)
-                        if v (.to-string v) |blue
-                      (Symbol v) (.to-string v)
+            if (nil? color) |blue $ match (try-decode-map-as color IconColorScalar)
+              (:ok scalar)
+                match scalar
+                  (String v) (.to-string v)
+                  (Tag v) (.to-string v)
+                  (Number v) (.to-string v)
+                  (Bool v)
+                    if v (.to-string v) |blue
+                  (Symbol v) (.to-string v)
+              (:err _)
+                match
+                  try-decode-map-as color $ Option String
+                  (:ok opt)
+                    match opt
+                      (:some s) s
+                      (:none) |blue
                   (:err _)
                     match
-                      try-decode-map-as raw $ Option String
-                      (:ok opt)
-                        match opt
-                          (:some s) s
-                          (:none) |blue
+                      try-decode-map-as color $ quote Unit
+                      (:ok _) |blue
                       (:err _)
-                        match (try-decode-map-as raw 'Unit)
-                          (:ok _) |blue
-                          (:err _)
-                            raise "|[Feather/comp-icon] expected color to be a text scalar"
+                        raise "|[Feather/comp-icon] expected color to be a text scalar"
           :examples $ []
           :schema $ quote $ Fn ColorInput (-> String) (:generics ColorInput) (:open :decode)
           :tests $ []
@@ -299,13 +297,11 @@
             match opt
               (:none) None
               (:some raw)
-                match (nil->option raw)
-                  (:none) None
-                  (:some v)
-                    match (try-decode-map-as v 'Bool)
-                      (:ok b)
-                        if b (Some v) None
-                      (:err _) (Some v)
+                if (nil? raw) None $ match
+                  try-decode-map-as raw $ quote Bool
+                  (:ok b)
+                    if b (Some raw) None
+                  (:err _) (Some raw)
           :examples $ []
           :schema $ quote $ Fn (Option T)
             -> $ Option T
