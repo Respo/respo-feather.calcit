@@ -251,7 +251,7 @@
                           (:err _)
                             raise "|[Feather/comp-icon] expected color to be a text scalar"
           :examples $ []
-          :schema $ quote $ Fn ColorInput (-> String) (:generics ColorInput)
+          :schema $ quote $ Fn ColorInput (-> String) (:generics ColorInput) (:open :decode)
           :tests $ []
             %{} 'TestEntry (:name |preserves-text-scalars)
               :code $ quote $ do
@@ -264,7 +264,12 @@
               :tags $ #{} :regression :unit
             %{} 'TestEntry (:name |defaults-falsey-colors)
               :code $ quote $ do
-                assert= |blue $ icon-color-text nil
+                assert= |blue $ icon-color-text $
+                  fn ()
+                    hint-fn $ Fn
+                      -> $ JsNullish String
+                      :features :js-ffi
+                    , nil
                 assert= |blue $ icon-color-text false
                 assert= |blue $ icon-color-text &unit
               :tags $ #{} :regression :unit
@@ -305,6 +310,7 @@
           :schema $ quote $ Fn (Option T)
             -> $ Option T
             :generics T
+            :open :decode
         'style-base $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstyle style-base
             {} $ |& $ {} (:display :inline-block)
