@@ -50,7 +50,7 @@ test('canonical attached tests replay on native and generated JavaScript', async
       const definition = JSON.parse(invoke(snapshot, 'query', 'def', owner, '--format', 'json')).data;
       const attached = definition.tests.find((candidate) => candidate.name === name);
       assert.ok(attached, `missing canonical AST for ${item.id}`);
-      const target = `${owner.slice(0, owner.indexOf('/'))}/replay-attached-${index}`;
+      const target = `${owner.slice(0, owner.indexOf('/'))}/&calcit:test:replay-${index}`;
       operations.push(['edit', 'def', target, '--input-format', 'json-ast', '--code',
         JSON.stringify(['defn', target.split('/')[1], [], attached.code, '&unit'])]);
       operations.push(['edit', 'schema', target, '--input-format', 'json-ast', '--code',
