@@ -48,7 +48,7 @@
               {}
                 :class-name $ if selected? (str-spaced css/center css-cell style-selected) (str-spaced css/center css-cell)
                 :on-click $ fn (event d!)
-                  hint-fn $ Fn respo.schema/RespoEvent
+                  fn-type $ Fn respo.schema/RespoEvent
                     Fn *dispatch-op $ -> Unit
                     -> Unit
                     :features :js-ffi
@@ -264,7 +264,7 @@
               :code $ quote $ do
                 assert= |blue $ icon-color-text $
                   fn ()
-                    hint-fn $ Fn
+                    fn-type $ Fn
                       -> $ JsNullish String
                       :features :js-ffi
                     , nil
@@ -283,7 +283,7 @@
                   [] ({}) ([]) (#{})
                   List IconOptionValue
                 fn (value)
-                  hint-fn $ Fn IconOptionValue $ -> Unit
+                  fn-type $ Fn IconOptionValue $ -> Unit
                   let
                       rejected? $ try
                         do (icon-color-text value) false
