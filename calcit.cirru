@@ -57,8 +57,7 @@
                     copy-fn $ str |: icon
                   d! $ schema/Op :exhibit icon
               comp-icon icon
-                {} (:font-size 24)
-                  :color $ hsl 200 80 60
+                IconOptions :size (Some 24) :color $ Some $ hsl 200 80 60
                 , nil
               <> icon css-icon-name
           :examples $ []
@@ -116,7 +115,7 @@
             respo.comp.space :refer $ space-x
             reel.comp.reel :refer $ comp-typed-reel
             feather.config :refer $ dev?
-            feather.core :refer $ comp-icon comp-i
+            feather.core :refer $ comp-icon comp-i IconOptions
             |feather-icons :default feather-icons
             |copy-text-to-clipboard :default copy!
             respo.css :refer $ defstyle
@@ -161,6 +160,19 @@
           :code $ quote $ defunion IconOptionValue Bool Number String Tag (Option String) (List IconOptionValue) (Set IconOptionValue) (Map Tag IconOptionValue)
           :examples $ []
           :schema $ quote UnionDef
+        'IconOptions $ %{} 'CodeEntry
+          :doc "|Typed options for comp-icon: :size (px), :color, :class-name, and :style."
+          :code $ quote $ defstruct IconOptions
+            :size $ Option Number
+            :color $ Option IconColorScalar
+            :class-name $ Option String
+            :style $ Option $ Map respo.schema/StyleKey respo.schema/CssEntryValue
+          :examples $ []
+          :schema $ quote StructDef
+        'IconOptionsInput $ %{} 'CodeEntry
+          :doc "|Accepted options input for comp-icon: IconOptions struct (preferred), Option<IconOptions>, or legacy Map with keys :size/:color/:class-name/:style."
+          :code $ quote $ defunion IconOptionsInput IconOptions (Option IconOptions) (Map Tag IconOptionValue)
+          :examples $ []
         'comp-i $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-i (icon size color)
             comp-icon icon
@@ -171,50 +183,32 @@
         'comp-icon $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-icon (icon options on-click)
             let
-                opts $ match (js-nullish->option options)
-                  (:none) ({})
-                  (:some raw-options)
-                    match
-                      try-decode-map-as raw-options $ Map Tag IconOptionValue
-                      (:ok m) m
-                      (:err _) (raise "|comp-icon expected options as a map")
+                opts $ decode-options $ js-nullish->option options
                 icon-name $ match icon
                   (Tag name) (.to-string name)
                   (String name) name
-                size $ match
-                  non-false-option $ get opts :size
-                  (:some v)
-                    match (try-decode-map-as v Number)
-                      (:ok n) n
-                      (:err _) 14
+                size $ match opts.:size
+                  (:some n) n
                   (:none) 14
                 obj $ calcit.js/js-get
-                  .-icons $ js-cast feather-icons 'FeatherIconsHost
+                  .-icons $ js-cast feather-icons $ quote FeatherIconsHost
                   , icon-name
                 click-opt $ js-nullish->option on-click
               if
                 not $ js-nullish? obj
                 let
                     class-opt $ Some $ str-spaced style-base
-                      match
-                        non-false-option $ get opts :class-name
-                        (:some v)
-                          match (try-decode-map-as v String)
-                            (:ok s) s
-                            (:err _) |
+                      match opts.:class-name
+                        (:some s) s
                         (:none) |
-                    style-opt $ Some $ match
-                      non-false-option $ get opts :style
-                      (:some v)
-                        match
-                          try-decode-map-as v $ Map respo.schema/StyleKey respo.schema/CssEntryValue
-                          (:ok m) m
-                          (:err _) ({})
+                    style-opt $ Some $ match opts.:style
+                      (:some m) m
                       (:none) ({})
-                    html-opt $ Some $ .to-svg (js-cast obj 'FeatherIconHost)
+                    html-opt $ Some $ .to-svg
+                      js-cast obj $ quote FeatherIconHost
                       js-object (:width size) (:height size)
-                        :color $ match (get opts :color)
-                          (:some v) (icon-color-text v)
+                        :color $ match opts.:color
+                          (:some c) (icon-color-text c)
                           (:none) |blue
                   span $ respo.schema/DomProps :class-name class-opt :style style-opt :on-click click-opt :innerHTML html-opt
                 do
@@ -223,7 +217,105 @@
                     respo.schema/DomProps :on-click click-opt :class-name $ Some style-error
                     <> $ str "|No icon: " icon-name
           :examples $ []
-          :schema $ quote $ Fn IconName Options (JsNullish respo.schema/EventHandler) (-> respo.schema/Component) (:generics Options) (:features :js-ffi)
+          :schema $ quote $ Fn IconName (JsNullish IconOptionsInput) (JsNullish respo.schema/EventHandler) (-> respo.schema/Component) (:features :js-ffi)
+        'decode-options $ %{} 'CodeEntry
+          :doc "|Normalize IconOptions, Option<IconOptions>, legacy Map, or nil into IconOptions, rejecting unsupported flat style keys."
+          :code $ quote $ defn decode-options (options)
+            match options
+              (:none) (IconOptions)
+              (:some raw-options)
+                match raw-options
+                  (IconOptions opts) opts
+                  (Option opt)
+                    match opt
+                      (:some opts) opts
+                      (:none) (IconOptions)
+                  _ $ match
+                    try-decode-map-as raw-options $ Map Tag IconOptionValue
+                    (:ok m)
+                      let
+                          allowed $ #{} :size :color :class-name :style
+                          unknown $ filter (keys m)
+                            fn (k)
+                              not $ includes? allowed k
+                        if
+                          not $ empty? unknown
+                          raise $ str "|[Feather/comp-icon] unsupported option key(s): "
+                            .join-string
+                              .to-list $ map unknown $ fn (k)
+                                str |: $ .to-string k
+                              , "|, "
+                            , "|; supported keys are :size, :color, :class-name, :style (use :size instead of :font-size and put CSS properties under :style)"
+                          , &unit
+                        let
+                            size-opt $ match
+                              non-false-option $ get m :size
+                              (:some v)
+                                match (try-decode-map-as v Number)
+                                  (:ok n) (Some n)
+                                  (:err _) None
+                              (:none) None
+                            color-opt $ match (get m :color)
+                              (:some v)
+                                Some $ assert-type (icon-color-text v) IconColorScalar
+                              (:none) None
+                            class-opt $ match
+                              non-false-option $ get m :class-name
+                              (:some v)
+                                match (try-decode-map-as v String)
+                                  (:ok s) (Some s)
+                                  (:err _) None
+                              (:none) None
+                            style-opt $ match
+                              non-false-option $ get m :style
+                              (:some v)
+                                match
+                                  try-decode-map-as v $ Map respo.schema/StyleKey respo.schema/CssEntryValue
+                                  (:ok s) (Some s)
+                                  (:err _) None
+                              (:none) None
+                          IconOptions :size size-opt :color color-opt :class-name class-opt :style style-opt
+                    (:err _)
+                      raise "|[Feather/comp-icon] expected options as IconOptions or a map"
+          :examples $ []
+          :schema $ quote $ Fn (Option IconOptionsInput) (-> IconOptions)
+          :tests $ []
+            %{} 'TestEntry (:name |accepts-typed-and-legacy-options)
+              :code $ quote $ do
+                let
+                    typed $ decode-options $ Some
+                      IconOptions :size (Some 24) :color (Some |red) :class-name $ Some |cls
+                    wrapped $ decode-options $ Some
+                      Some $ IconOptions :size $ Some 18
+                    nested-none $ decode-options $ Some
+                      assert-type None $ Option IconOptions
+                    empty-opt $ decode-options None
+                    from-map $ decode-options $ Some
+                      {} (:size 20) (:color :blue) (:class-name |legacy)
+                        :style $ {} $ :opacity 0.5
+                  assert= typed.:size $ Some 24
+                  assert= typed.:color $ Some |red
+                  assert= typed.:class-name $ Some |cls
+                  assert= wrapped.:size $ Some 18
+                  assert= nested-none.:size None
+                  assert= empty-opt.:size None
+                  assert= from-map.:size $ Some 20
+                  assert= from-map.:color $ Some |blue
+                  assert= from-map.:class-name $ Some |legacy
+              :tags $ #{} :regression :unit
+            %{} 'TestEntry (:name |rejects-legacy-flat-style-keys)
+              :code $ quote $ let
+                  rejected? $ try
+                    do
+                      decode-options $ Some $ {} (:font-size 18) (:cursor :pointer)
+                      , false
+                    fn (error)
+                      assert |mentions-unsupported-prefix $ .includes? error "|[Feather/comp-icon] unsupported option key(s):"
+                      assert |mentions-font-size $ .includes? error |:font-size
+                      assert |mentions-style-hint $ .includes? error "|use :size instead of :font-size"
+                      , true
+                assert |legacy-flat-keys-rejected rejected?
+              :tags $ #{} :regression :unit
         'icon-color-text $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn icon-color-text (color)
             if (nil? color) |blue $ match (try-decode-map-as color IconColorScalar)

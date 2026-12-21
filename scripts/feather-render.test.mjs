@@ -124,14 +124,19 @@ test('a clean consumer loads only the library graph and retains its checked Stri
       ['config', 'set', 'package', 'consumer'],
       ['edit', 'add-ns', 'consumer.main'],
       ['edit', 'add-import', 'consumer.main', '--input-format', 'json-ast', '--code',
-        JSON.stringify(['feather.core', ':refer', ['icon-color-text', 'comp-icon', 'comp-i']])],
+        JSON.stringify(['feather.core', ':refer', ['icon-color-text', 'comp-icon', 'comp-i', 'IconOptions']])],
       ['edit', 'def', 'consumer.main/main!', '--input-format', 'json-ast', '--code',
         JSON.stringify(['defn', 'main!', [], ['assert=', '|red', ['icon-color-text', ':red']], '&unit'])],
       ['edit', 'schema', 'consumer.main/main!', '--input-format', 'cirru', '--code',
         "quote $ Fn (-> Unit)"],
       ['edit', 'def', 'consumer.main/check-icon-names!', '--input-format', 'json-ast', '--code',
         JSON.stringify(['defn', 'check-icon-names!', [],
-          ['comp-icon', ':activity', ['{}'], 'nil'], ['comp-i', '|activity', '32', '|red'], '&unit'])],
+          ['comp-icon', ':activity', ['IconOptions', ':size', ['Some', '24'], ':color', ['Some', ':red']], 'nil'],
+          ['comp-icon', ':activity', ['Some', ['IconOptions', ':size', ['Some', '18']]], 'nil'],
+          ['comp-icon', ':activity', 'None', 'nil'],
+          ['comp-icon', ':activity', ['{}'], 'nil'],
+          ['comp-icon', ':activity', 'nil', 'nil'],
+          ['comp-i', '|activity', '32', '|red'], '&unit'])],
       ['edit', 'schema', 'consumer.main/check-icon-names!', '--input-format', 'cirru', '--code',
         "quote $ Fn (-> Unit) (:features :js-ffi)"],
       ['config', 'set', 'mode', 'native'],
@@ -163,6 +168,14 @@ test('a clean consumer loads only the library graph and retains its checked Stri
     assert.ifError(badName.error);
     assert.notEqual(badName.status, 0, 'a Number must not satisfy the icon name contract');
     assert.match(badName.stdout + badName.stderr, /IconName/);
+    transact(snapshot, [
+      ['edit', 'def', 'consumer.main/check-icon-names!', '--overwrite', '--input-format', 'json-ast', '--code',
+        JSON.stringify(['defn', 'check-icon-names!', [], ['comp-icon', ':activity', '42', 'nil'], '&unit'])],
+    ]);
+    const badOptions = spawnSync(binary, [snapshot, '--check-only', '--all-defs'], cliOptions);
+    assert.ifError(badOptions.error);
+    assert.notEqual(badOptions.status, 0, 'a Number must not satisfy the comp-icon options contract');
+    assert.match(badOptions.stdout + badOptions.stderr, /IconOptionsInput/);
   } finally {
     assert.deepEqual(await readFile(canonical), original, 'consumer acceptance must not rewrite library source');
     await rm(directory, { recursive: true, force: true });
@@ -195,6 +208,7 @@ test('demo store restores legacy icon data and preserves extension fields', () =
 test('renders the typed gallery and copies/selects an icon through its real click handler', () => {
   const html = make_string(comp_container(toggle_display(new_reel(store)), () => undefined));
   assert.match(html, /<svg\b/);
+  assert.match(html, /width="24" height="24"/);
   assert.match(html, /activity/);
   assert.doesNotMatch(html, /No icon:/);
   const tags = init_tags(['event', 'click', 'icon']);
@@ -260,3 +274,11 @@ for (const color of ['({})', '([])', '(#{})']) {
       /\[Feather\/comp-icon\] expected color to be a text scalar/);
   });
 }
+
+test('rejects legacy flat style option keys instead of silently ignoring them', () => {
+  const legacy = parse_cirru_edn('{} (:font-size 18) (:cursor :pointer) (:position :absolute)');
+  assert.throws(
+    () => comp_icon('x', legacy, null),
+    /\[Feather\/comp-icon\] unsupported option key\(s\):.*:font-size.*use :size instead of :font-size/
+  );
+});
