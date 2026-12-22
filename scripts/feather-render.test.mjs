@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFile, mkdir, mkdtemp, readFile, rm, symlink } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -88,10 +88,13 @@ test('a clean consumer loads only the library graph and retains its checked Stri
   try {
     const library = join(directory, 'library');
     const consumer = join(directory, 'consumer');
+    // Calcit 0.76+ `calcit test` resolves `:dev-dependencies` from `deps.cirru`;
+    // strip `:dev-dependencies` so the simulated clean consumer only has runtime deps.
+    const runtimeDeps = (await readFile('deps.cirru', 'utf8')).replace(/\n\s*:dev-dependencies\b[\s\S]*$/, '\n');
     for (const project of [library, consumer]) {
       await mkdir(join(project, '.calcit/modules'), { recursive: true });
       await copyFile(canonical, join(project, 'calcit.cirru'));
-      await copyFile('deps.cirru', join(project, 'deps.cirru'));
+      await writeFile(join(project, 'deps.cirru'), runtimeDeps, 'utf8');
       await symlink(resolve('node_modules'), join(project, 'node_modules'), 'dir');
       for (const name of ['respo.calcit', 'js-ffi']) {
         await symlink(resolve('.calcit/modules', name), join(project, '.calcit/modules', name), 'dir');
