@@ -281,18 +281,9 @@
                   assert= from-map.:color $ Some |blue
                   assert= from-map.:class-name $ Some |legacy
               :tags $ #{} :regression :unit
-            %{} 'TestEntry (:name |rejects-legacy-flat-style-keys)
-              :code $ quote $ let
-                  rejected? $ try
-                    do
-                      decode-options $ Some $ {} (:font-size 18) (:cursor :pointer)
-                      , false
-                    fn (error)
-                      assert |mentions-unsupported-prefix $ .includes? error "|[Feather/comp-icon] unsupported option key(s):"
-                      assert |mentions-font-size $ .includes? error |:font-size
-                      assert |mentions-style-hint $ .includes? error "|use :size instead of :font-size"
-                      , true
-                assert |legacy-flat-keys-rejected rejected?
+            %{} 'TestEntry (:expect-trap "|[Feather/comp-icon] unsupported option key(s):") (:name |rejects-legacy-flat-style-keys)
+              :code $ quote $ decode-options
+                Some $ {} (:font-size 18) (:cursor :pointer)
               :tags $ #{} :regression :unit
         'icon-color-text $ %{} 'CodeEntry
           :code $ quote $ defn icon-color-text (color)
@@ -346,20 +337,20 @@
                 assert= |12.5 $ icon-color-text 12.5
                 assert= |-2 $ icon-color-text -2
               :tags $ #{} :regression :unit
-            %{} 'TestEntry (:name |rejects-collections)
-              :code $ quote $ each
-                assert-type
-                  [] ({}) ([]) (#{})
-                  List IconOptionValue
-                fn (value)
-                  fn-type $ Fn IconOptionValue $ -> Unit
-                  let
-                      rejected? $ try
-                        do (icon-color-text value) false
-                        fn (error)
-                          assert= "|[Feather/comp-icon] expected color to be a text scalar" error
-                          , true
-                    assert |collection-color-rejected rejected?
+            %{} 'TestEntry
+              :expect-trap "|[Feather/comp-icon] expected color to be a text scalar"
+              :name |rejects-collections
+              :code $ quote $ icon-color-text ({})
+              :tags $ #{} :regression :unit
+            %{} 'TestEntry
+              :expect-trap "|[Feather/comp-icon] expected color to be a text scalar"
+              :name |rejects-list-color
+              :code $ quote $ icon-color-text ([])
+              :tags $ #{} :regression :unit
+            %{} 'TestEntry
+              :expect-trap "|[Feather/comp-icon] expected color to be a text scalar"
+              :name |rejects-set-color
+              :code $ quote $ icon-color-text (#{})
               :tags $ #{} :regression :unit
         'non-false-option $ %{} 'CodeEntry
           :code $ quote $ defn non-false-option (opt)

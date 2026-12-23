@@ -30,54 +30,11 @@ test('canonical attached tests replay on native and generated JavaScript', async
   const before = await readFile(canonical);
   const selected = JSON.parse(invoke(canonical, 'test', '--list', '--require-match', '--format', 'json'));
   assert.ok(selected.tests.length > 0, 'attached replay must not silently select zero tests');
-  await mkdir('.calcit', { recursive: true });
-  const directory = await mkdtemp(resolve('.calcit/feather-attached-'));
-  const snapshot = join(directory, 'calcit.cirru');
   try {
-    await copyFile(canonical, snapshot);
-    await copyFile('deps.cirru', join(directory, 'deps.cirru'));
-    await mkdir(join(directory, '.calcit'));
-    await symlink(resolve('.calcit/modules'), join(directory, '.calcit/modules'), 'dir');
-    await symlink(resolve('node_modules'), join(directory, 'node_modules'), 'dir');
-    invoke(snapshot, 'docs', 'agents', '--contract');
-    // Native replay must not rewrite the app's ordinary JavaScript render graph.
-    const operations = [['config', 'set', 'mode', 'native']];
-    const calls = [];
-    for (const [index, item] of selected.tests.entries()) {
-      const separator = item.id.indexOf('#');
-      const owner = item.id.slice(0, separator);
-      const name = item.id.slice(separator + 1);
-      const definition = JSON.parse(invoke(snapshot, 'query', 'def', owner, '--format', 'json')).data;
-      const attached = definition.tests.find((candidate) => candidate.name === name);
-      assert.ok(attached, `missing canonical AST for ${item.id}`);
-      const target = `${owner.slice(0, owner.indexOf('/'))}/&calcit:test:replay-${index}`;
-      operations.push(['edit', 'def', target, '--input-format', 'json-ast', '--code',
-        JSON.stringify(['defn', target.split('/')[1], [], attached.code, '&unit'])]);
-      operations.push(['edit', 'schema', target, '--input-format', 'json-ast', '--code',
-        JSON.stringify(['Fn', ['->', 'Unit']])]);
-      calls.push([target]);
-    }
-    const entry = 'feather.core/replay-attached!';
-    operations.push(['edit', 'def', entry, '--input-format', 'json-ast', '--code',
-      JSON.stringify(['defn', 'replay-attached!', [], ...calls, '&unit'])]);
-    operations.push(['edit', 'schema', entry, '--input-format', 'json-ast', '--code',
-      JSON.stringify(['Fn', ['->', 'Unit']])]);
-    transact(snapshot, operations);
-    const roots = ['--init-fn', entry, '--reload-fn', entry];
-    invoke(snapshot, ...roots);
-    const output = join(directory, 'js');
-    invoke(snapshot, ...roots, '--emit-path', output, 'js');
-    // A separate process prevents scratch trait registrations from replacing the render graph.
-    execFileSync(process.execPath, ['--input-type=module', '--eval',
-      `const tests = await import(${JSON.stringify(pathToFileURL(join(output, 'feather.core.mjs')).href)}); tests.replay_attached_$x_();`],
-      { timeout: 60000, stdio: 'inherit' });
+    invoke(canonical, 'test', '--backend', 'native,js', '--require-match');
     console.log(`Feather: ${selected.tests.length} canonical tests replayed on native/generated JS`);
   } finally {
-    try {
-      assert.deepEqual(await readFile(canonical), before, 'replay must preserve canonical Snapshot bytes');
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
+    assert.deepEqual(await readFile(canonical), before, 'replay must preserve canonical Snapshot bytes');
   }
 });
 
