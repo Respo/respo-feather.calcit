@@ -3,7 +3,7 @@
 
 Feather icon components for Respo applications written in Calcit.
 
-Browse source in [Calcit Viewer](https://repo.calcit-lang.org/calcit-viewer/?repo=Respo/respo-feather.calcit).
+Browse source in <a href="https://repo.calcit-lang.org/calcit-viewer/?repo=Respo/respo-feather.calcit" target="_blank" rel="noopener noreferrer">Calcit Viewer</a>.
 
 ### 当前工具链与使用者影响
 
