@@ -3,6 +3,8 @@
 
 Feather icon components for Respo applications written in Calcit.
 
+Browse source in [Calcit Viewer](https://repo.calcit-lang.org/calcit-viewer/?repo=Respo/respo-feather.calcit).
+
 ### 当前工具链与使用者影响
 
 当前版本 0.6.22 配对 **Calcit / @calcit/procs 0.62.0-alpha.6**、Respo **0.20.13**、JS-FFI **0.2.44**（Demo 使用 Reel **0.11.21**、UI **0.16.15**）；已发布 0.6.21 tag 保持 Calcit 0.61.0 配对，0.6.20 tag 保持 Calcit 0.60.1 配对，0.6.19 tag 保持 Calcit 0.58.2 配对。
