@@ -1,8 +1,8 @@
 
 {} (:calcit-version |>=0.80.1)
-  :version |0.6.32
-  :dependencies $ {} (|Respo/respo.calcit |0.20.24)
+  :version |0.6.33
+  :dependencies $ {} (|Respo/respo.calcit |0.21.0)
     |calcit-lang/js-ffi |0.2.55
-  :dev-dependencies $ {} (|Respo/reel.calcit |0.11.32)
-    |Respo/respo-ui.calcit |0.16.26
+  :dev-dependencies $ {} (|Respo/reel.calcit |0.12.0)
+    |Respo/respo-ui.calcit |0.17.0
   :npm-dependencies $ {} (|feather-icons |^4.29.2)

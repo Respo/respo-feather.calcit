@@ -7,7 +7,7 @@ Browse source in <a href="https://repo.calcit-lang.org/calcit-viewer/?repo=Respo
 
 ### 当前工具链与使用者影响
 
-当前版本 0.6.22 配对 **Calcit / @calcit/procs 0.62.0-alpha.6**、Respo **0.20.13**、JS-FFI **0.2.44**（Demo 使用 Reel **0.11.21**、UI **0.16.15**）；已发布 0.6.21 tag 保持 Calcit 0.61.0 配对，0.6.20 tag 保持 Calcit 0.60.1 配对，0.6.19 tag 保持 Calcit 0.58.2 配对。
+当前版本 0.6.33 配对 **Calcit >= 0.80.1**、Respo **0.21.0**、JS-FFI **0.2.55**（Demo 使用 Reel **0.12.0**、UI **0.17.0**，采用 `reel.typed/bind-reel-states`、`respo.hooks/use-state` 搜索过滤与 `respo.hooks/use-scroll` + `respo-ui.comp/comp-sticky-bar` / `comp-back-top` 多态滚动 UI）。
 从源码构建时请同步工具链并重新生成 JS。图标库 API 和 Demo 存档格式保持原样。
 0.42.1 效果边界只影响 Demo（`feather.main/*` 补了 `:state` / `:io`），`feather.core` 的公开函数没有效果，调用方不用新增声明。
 

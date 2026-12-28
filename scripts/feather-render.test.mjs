@@ -5,7 +5,7 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { _$n__$M_, get, init_tags, option_$o_unwrap, parse_cirru_edn } from '../js-out/calcit.core.mjs';
+import { _$n__$M_, format_cirru_edn, get, init_tags, option_$o_unwrap, parse_cirru_edn } from '../js-out/calcit.core.mjs';
 import { comp_container, comp_icon_demo } from '../js-out/feather.comp.container.mjs';
 import { comp_icon, comp_i } from '../js-out/feather.core.mjs';
 import { read_store, store, write_store } from '../js-out/feather.schema.mjs';
@@ -241,4 +241,55 @@ test('rejects legacy flat style option keys instead of silently ignoring them', 
     () => comp_icon('x', legacy, null),
     /\[Feather\/comp-icon\] unsupported option key\(s\):.*:font-size.*use :size instead of :font-size/
   );
+});
+
+test('gallery hooks filter icons with use-state and elevate comp-sticky-bar + comp-back-top with use-scroll', () => {
+  const initialHtml = make_string(comp_container(new_reel(store), () => undefined));
+  assert.match(initialHtml, /type="search"/);
+  assert.match(initialHtml, /Search Feather icons\.\.\./);
+  assert.match(initialHtml, /data-scrolled="false"/);
+  assert.match(initialHtml, /data-name="back-top-hidden"/);
+
+  const tags = init_tags(['search', 'grid-scroll', 'scroll-flags']);
+  const filteredStore = updater(
+    store,
+    { __enum: 'feather.schema/Op', tag: 'states', fields: [[tags.search], 'ACTIVITY'] },
+    'op-search',
+    1
+  );
+  const filteredHtml = make_string(comp_container(new_reel(filteredStore), () => undefined));
+  assert.match(filteredHtml, /1 of \d+ icons/);
+  assert.match(filteredHtml, /activity/);
+  assert.doesNotMatch(filteredHtml, /alert-circle/);
+
+  const emptyStore = updater(
+    store,
+    { __enum: 'feather.schema/Op', tag: 'states', fields: [[tags.search], 'zzzz-no-such-icon'] },
+    'op-empty',
+    2
+  );
+  const emptyHtml = make_string(comp_container(new_reel(emptyStore), () => undefined));
+  assert.match(emptyHtml, /No matching icons/);
+  assert.match(emptyHtml, /0 of \d+ icons/);
+
+  const scrolledStore = updater(
+    filteredStore,
+    {
+      __enum: 'feather.schema/Op',
+      tag: 'states',
+      fields: [
+        [tags['grid-scroll'], tags['scroll-flags']],
+        { __struct: 'respo.hooks/ScrollFlags', 'near-bottom?': false, 'scrolled?': true },
+      ],
+    },
+    'op-scroll',
+    3
+  );
+  const persistedEdn = format_cirru_edn(write_store(scrolledStore));
+  const restoredStore = read_store(parse_cirru_edn(persistedEdn));
+  const scrolledHtml = make_string(comp_container(new_reel(restoredStore), () => undefined));
+  assert.match(scrolledHtml, /data-scrolled="true"/);
+  assert.match(scrolledHtml, /data-name="back-top"/);
+  assert.match(scrolledHtml, /aria-label="Back to top"/);
+  assert.match(scrolledHtml, /1 of \d+ icons/);
 });

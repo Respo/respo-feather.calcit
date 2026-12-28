@@ -16,29 +16,64 @@
           :code $ quote $ defcomp comp-container (reel on-control)
             let
                 store $ :store reel
-                states $ :states store
+                states $ bind-reel-states reel $ fn (cursor next-state)
+                  fn-type $ Fn (List respo.schema/CoordKey) schema/DemoStateValue (-> schema/Op) (:features :state)
+                  schema/Op :states cursor next-state
+                query-slot $ use-state (>> states :search) String |
+                query $ .get query-slot
+                grid-scroll $ use-scroll (>> states :grid-scroll) (scroll-options)
+                matched-icons $ filter-icon-names icon-names query
                 selected-icon $ :icon store
               div
-                {} $ :class-name $ str-spaced css/preset css/global css/fullscreen
-                match selected-icon
-                  (:some icon)
-                    Some $ div
-                      {} $ :class-name $ str-spaced css/row-center style-preview
-                      <> $ str "|Copied " |: icon
-                      space-x 16
-                      comp-i icon 40 |black
-                  (:none) None
-                list->
-                  {} $ :style $ {} (:width |100%) (:padding 16) (:overflow :auto) (:margin-top 80)
-                  map icon-names $ fn (icon)
-                    [] icon $ comp-icon-demo icon $ &= (Some icon) selected-icon
+                {}
+                  :class-name $ str-spaced css/preset css/global css/fullscreen css/column
+                  :style $ {} $ :overflow :hidden
+                comp-sticky-bar
+                  div
+                    {} $ :class-name style-toolbar
+                    div
+                      {} $ :class-name $ str-spaced css/row-middle css/gap8
+                      comp-input query $ Some $ InputOptions :id (Some |feather-icon-search) :type (Some |search) :placeholder (Some "|Search Feather icons...") :class-name (Some style-search-box) :on-change
+                        Some $ fn (text d!)
+                          fn-type $ Fn String
+                            Fn schema/Op $ -> Unit
+                            -> Unit
+                            :features :io :state
+                          .set! query-slot text d!
+                      span
+                        {} $ :class-name style-count
+                        <> $ if
+                          blank? $ trim query
+                          str (count icon-names) "| icons"
+                          str (count matched-icons) "| of " (count icon-names) "| icons"
+                    match selected-icon
+                      (:some icon)
+                        Some $ div
+                          {} $ :class-name $ str-spaced css/row-middle style-preview
+                          <> $ str "|Copied " |: icon
+                          space-x 12
+                          comp-i icon 28 |black
+                      (:none) None
+                  , grid-scroll None
+                div
+                  ->
+                    DomProps :class-name $ Some style-scroll-area
+                    .attach-behavior grid-scroll
+                  if (empty? matched-icons)
+                    div ({})
+                      comp-empty "|No matching icons" $ Some $ EmptyOptions :description
+                        Some $ str "|No Feather icon matches \"" (trim query) "|\"."
+                    list-> ({})
+                      map matched-icons $ fn (icon)
+                        [] icon $ comp-icon-demo icon $ &= (Some icon) selected-icon
+                comp-back-top grid-scroll $ Some $ ButtonOptions :class-name (Some style-back-top-pos)
                 if dev?
                   Some $ comp-typed-reel (>> states :reel) reel ({}) on-control
                   , None
           :schema $ quote $ Fn (reel.typed/State schema/Op schema/DemoStore)
             Fn reel.typed/Control (-> Unit) (:features :io :js-ffi :state)
             -> respo.schema/Component
-            :features :js-ffi :state
+            :features :io :js-ffi :state
         'comp-icon-demo $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-icon-demo (icon selected?)
             div
@@ -73,6 +108,13 @@
               :color $ hsl 0 0 80
               :white-space :nowrap
           :schema $ quote String
+        'filter-icon-names $ %{} 'CodeEntry
+          :code $ quote $ defn filter-icon-names (names raw-query)
+            let
+                normalized $ lower-ascii $ trim raw-query
+              if (blank? normalized) names $ filter names $ fn (icon) (.includes? icon normalized)
+          :schema $ quote $ Fn (List String) String
+            -> $ List String
         'icon-names $ %{} 'CodeEntry
           :code $ quote $ def icon-names (load-icon-names)
           :schema $ quote $ List String
@@ -84,11 +126,35 @@
           :schema $ quote $ Fn
             -> $ List String
             :features :js-ffi
+        'lower-ascii $ %{} 'CodeEntry
+          :code $ quote $ defn lower-ascii (text)
+            foldl (range 65 91) text $ fn (acc code)
+              &str:replace acc (char-from-code code)
+                char-from-code $ + code 32
+          :schema $ quote $ Fn String (-> String)
+        'style-back-top-pos $ %{} 'CodeEntry
+          :code $ quote $ defstyle style-back-top-pos
+            {} $ |& $ {} (:position :fixed) (:right |24px) (:bottom |24px) (:z-index 30)
+          :schema $ quote String
+        'style-count $ %{} 'CodeEntry
+          :code $ quote $ defstyle style-count
+            {} $ |& $ {} (:font-size 13)
+              :color $ hsl 0 0 52
+              :white-space :nowrap
+          :schema $ quote String
         'style-preview $ %{} 'CodeEntry
           :code $ quote $ defstyle style-preview
-            {} $ |& $ {} (:padding |16px) (:position :fixed) (:top 0) (:width |100%)
-              :background-color $ hsl 0 0 100 0.8
-              :border-bottom $ str "|1px solid " $ hsl 0 0 92
+            {} $ |& $ {} (:padding "|4px 12px") (:border-radius |6px)
+              :background-color $ hsl 200 60 97
+              :border $ str "|1px solid " $ hsl 200 70 88
+          :schema $ quote String
+        'style-scroll-area $ %{} 'CodeEntry
+          :code $ quote $ defstyle style-scroll-area
+            {} $ |& $ {} (:flex |1) (:min-height |0) (:width |100%) (:overflow :auto) (:padding |16px)
+          :schema $ quote String
+        'style-search-box $ %{} 'CodeEntry
+          :code $ quote $ defstyle style-search-box
+            {} $ |& $ {} (:width |260px) (:max-width |100%)
           :schema $ quote String
         'style-selected $ %{} 'CodeEntry
           :code $ quote $ defstyle style-selected
@@ -96,6 +162,10 @@
               :background-color $ hsl 0 0 95
               :outline $ str "|1px solid " $ hsl 200 90 89
               :z-index 999
+          :schema $ quote String
+        'style-toolbar $ %{} 'CodeEntry
+          :code $ quote $ defstyle style-toolbar
+            {} $ |& $ {} (:display :flex) (:align-items :center) (:justify-content :space-between) (:flex-wrap :wrap) (:gap |12px) (:padding "|12px 16px")
           :schema $ quote String
       :ns $ %{} 'NsEntry $ :code
         quote $ ns feather.comp.container $ :require (respo-ui.core :as ui) (respo-ui.css :as css)
@@ -109,6 +179,11 @@
           |copy-text-to-clipboard :default copy!
           respo.css :refer $ defstyle
           feather.schema :as schema
+          reel.typed :refer $ bind-reel-states
+          respo.hooks :refer $ use-state use-scroll scroll-options StateSlotOps DomPropsChainOps Scrollable
+          respo.schema :refer $ DomProps
+          respo-ui.comp :refer $ comp-back-top comp-empty comp-input comp-sticky-bar
+          respo-ui.schema :refer $ ButtonOptions EmptyOptions InputOptions
     'feather.config $ %{} 'FileEntry
       :defs $ {}
         'dev? $ %{} 'CodeEntry
@@ -526,16 +601,19 @@
           respo.memo :refer $ with-memo-frame
     'feather.schema $ %{} 'FileEntry
       :defs $ {}
+        'DemoStateValue $ %{} 'CodeEntry
+          :code $ quote $ defunion DemoStateValue Bool Number String Tag Symbol ScrollFlags (Option DemoStateValue) (List DemoStateValue) (Set DemoStateValue) (Map DemoStateValue DemoStateValue)
+          :schema $ quote UnionDef
         'DemoStore $ %{} 'CodeEntry
           :code $ quote $ defstruct DemoStore
-            :states $ Map Tag respo.schema/StateValue
+            :states $ Map Tag DemoStateValue
             :icon $ Option String
             :extra $ Map StoreValue StoreValue
           :schema $ quote StructDef
         'Op $ %{} 'CodeEntry
           :doc "|Dispatch Op of the Feather demo, bound to the :dispatch-op type slot. Reel controls go through on-control! instead."
           :code $ quote $ defenum Op
-            :states (List respo.schema/CoordKey) respo.schema/StateValue
+            :states (List respo.schema/CoordKey) feather.schema/DemoStateValue
             :hydrate-storage feather.schema/DemoStore
             :exhibit String
           :schema $ quote EnumDef
@@ -584,26 +662,23 @@
                       try-decode-map-as raw $ Map StoreValue StoreValue
                       (:ok m) m
                       (:err _) (raise "|Feather storage expected a map")
+                empty-states $ assert-type ({}) (Map Tag DemoStateValue)
                 states $ match (get data :states)
-                  (:none) ({})
+                  (:none) empty-states
                   (:some v)
                     match
-                      try-decode-map-as v $ Map Tag StoreValue
-                      (:ok sm)
-                        let
-                            init $ {}
-                          foldl sm init $ fn (acc pair)
-                            assoc acc (&list:nth pair 0) (&list:nth pair 1)
+                      try-decode-map-as v $ Map Tag DemoStateValue
+                      (:ok sm) sm
                       (:err _)
                         match (try-decode-map-as v Bool)
                           (:ok b)
-                            if b (raise "|Feather storage expected :states to be a map") ({})
+                            if b (raise "|Feather storage expected :states to be a map") empty-states
                           (:err _)
                             match
                               try-decode-map-as v $ Option StoreValue
                               (:ok opt)
                                 match opt
-                                  (:none) ({})
+                                  (:none) empty-states
                                   (:some _) (raise "|Feather storage expected :states to be a map")
                               (:err _) (raise "|Feather storage expected :states to be a map")
                 icon $ match (get data :icon)
@@ -625,7 +700,9 @@
         'store $ %{} 'CodeEntry
           :code $ quote $ def store
             DemoStore :states
-              {} $ :cursor $ []
+              assert-type
+                {} $ :cursor $ []
+                Map Tag DemoStateValue
               , :icon None :extra $ {}
           :schema $ quote DemoStore
         'write-store $ %{} 'CodeEntry
@@ -635,7 +712,8 @@
                 base $ foldl (:extra store) seed $ fn (acc pair)
                   assoc acc (&list:nth pair 0) (&list:nth pair 1)
                 states-map $ foldl (:states store) seed $ fn (acc pair)
-                  assoc acc (&list:nth pair 0) (&list:nth pair 1)
+                  assoc acc (&list:nth pair 0)
+                    &state-plain $ &list:nth pair 1
                 data $ assoc base :states states-map
               match (:icon store)
                 (:some icon)
@@ -644,20 +722,49 @@
           :schema $ quote $ Fn DemoStore
             -> $ Map respo.schema/StateValue respo.schema/StateValue
       :ns $ %{} 'NsEntry $ :code
-        quote $ ns feather.schema
+        quote $ ns feather.schema $ :require
+          respo.core :refer $ &state-plain
+          respo.hooks :refer $ ScrollFlags
     'feather.updater $ %{} 'FileEntry
       :defs $ {} $ 'updater
         %{} 'CodeEntry
           :code $ quote $ defn updater (store op op-id op-time)
             match op
               (:states cursor state)
-                assoc store :states $ update-states (:states store) cursor state
+                match
+                  try-decode-map-as
+                    update-state-tree (:states store) cursor state
+                    Map Tag schema/DemoStateValue
+                  (:ok next-states) (assoc store :states next-states)
+                  (:err err) (raise err)
               (:hydrate-storage data) data
               (:exhibit icon)
                 struct-with store
                   :icon $ Some icon
                   :extra $ dissoc (:extra store) :icon
-          :schema $ quote $ Fn feather.schema/DemoStore feather.schema/Op String Number (-> feather.schema/DemoStore)
+          :schema $ quote $ Fn schema/DemoStore schema/Op String Number (-> schema/DemoStore)
+          :tests $ [] $ %{} 'TestEntry (:name |updates-hook-states-and-persists)
+            :code $ quote $ let
+                s1 $ updater schema/store
+                  schema/Op :states ([] :search) |arrow
+                  , |op-1 1
+                s2 $ updater s1
+                  schema/Op :states ([] :grid-scroll :scroll-flags) (respo.hooks/ScrollFlags :scrolled? true :near-bottom? false)
+                  , |op-2 2
+                edn-str $ format-cirru-edn $ schema/write-store s2
+                restored $ match (edn:parse edn-str)
+                  (:ok parsed) (schema/read-store parsed)
+                  (:err reason) (raise reason)
+                search-slot $ respo.hooks/use-state
+                  respo.core/>> (:states restored) :search
+                  , String |
+                scroll-hook $ respo.hooks/use-scroll
+                  respo.core/>> (:states restored) :grid-scroll
+                  respo.hooks/scroll-options
+              assert= |arrow $ .get search-slot
+              assert= true $ .scrolled? scroll-hook
       :ns $ %{} 'NsEntry $ :code
         quote $ ns feather.updater $ :require
-          respo.cursor :refer $ update-states
+          respo.cursor :refer $ update-state-tree
+          feather.schema :as schema
+          respo.hooks :refer $ StateSlotOps Scrollable
