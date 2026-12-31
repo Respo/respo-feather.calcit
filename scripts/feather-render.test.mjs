@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 
 import { _$n__$M_, format_cirru_edn, get, init_tags, option_$o_unwrap, parse_cirru_edn } from '../js-out/calcit.core.mjs';
 import { comp_container, comp_icon_demo } from '../js-out/feather.comp.container.mjs';
-import { comp_icon, comp_i } from '../js-out/feather.core.mjs';
+import { comp_icon, comp_i, icon_color_text } from '../js-out/feather.core.mjs';
 import { read_store, store, write_store } from '../js-out/feather.schema.mjs';
 import { new_reel, toggle_display } from '../js-out/reel.typed.mjs';
 import { make_string } from '../js-out/respo.render.html.mjs';
@@ -86,7 +86,9 @@ test('a clean consumer loads only the library graph and retains its checked Stri
       ['edit', 'add-import', 'consumer.main', '--input-format', 'json-ast', '--code',
         JSON.stringify(['feather.core', ':refer', ['icon-color-text', 'comp-icon', 'comp-i', 'IconOptions']])],
       ['edit', 'def', 'consumer.main/main!', '--input-format', 'json-ast', '--code',
-        JSON.stringify(['defn', 'main!', [], ['assert=', '|red', ['icon-color-text', ':red']], '&unit'])],
+        JSON.stringify(['defn', 'main!', [],
+          ['assert=', '|currentColor', ['icon-color-text', '|']],
+          ['assert=', '|red', ['icon-color-text', ':red']], '&unit'])],
       ['edit', 'schema', 'consumer.main/main!', '--input-format', 'cirru', '--code',
         "quote $ Fn (-> Unit)"],
       ['edit', 'def', 'consumer.main/check-icon-names!', '--input-format', 'json-ast', '--code',
@@ -98,7 +100,7 @@ test('a clean consumer loads only the library graph and retains its checked Stri
           ['comp-icon', ':activity', 'nil', 'nil'],
           ['comp-i', '|activity', '32', '|red'], '&unit'])],
       ['edit', 'schema', 'consumer.main/check-icon-names!', '--input-format', 'cirru', '--code',
-        "quote $ Fn (-> Unit) (:features :js-ffi)"],
+        "quote $ Fn (-> Unit) (:features :io :js-ffi :state)"],
       ['config', 'set', 'mode', 'native'],
       ['config', 'add-module', 'feather.calcit/'],
     ]);
@@ -142,11 +144,13 @@ test('a clean consumer loads only the library graph and retains its checked Stri
   }
 });
 
-test('renders a Feather icon from the package icons map', () => {
+test('renders a Feather icon from the package icons map with currentColor default', () => {
   const html = make_string(comp_icon('activity', _$n__$M_(), null));
   assert.match(html, /<svg\b/);
   assert.match(html, /<polyline\b/);
+  assert.match(html, /color="currentColor"/);
   assert.doesNotMatch(html, /No icon:/);
+  assert.equal(make_string(comp_icon('activity', null, null)), html);
   const shortcut = make_string(comp_i('activity', 32, 'red'));
   assert.match(shortcut, /width="32" height="32"/);
   assert.match(shortcut, /color="red"/);
@@ -175,28 +179,29 @@ test('renders the typed gallery and copies/selects an icon through its real clic
   const unwrap = value => option_$o_unwrap(value);
   const node = unwrap(component_tree(comp_icon_demo('activity', false)));
   const click = unwrap(get(unwrap(get(node, tags.event)), tags.click));
-  const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   const copied = [], operations = [];
-  let selected;
   try {
-    // Run the actual npm copy implementation against an offline DOM fixture;
+    // Run write-clipboard-safe! against an offline navigator.clipboard fixture;
     // no operating-system clipboard is accessed.
-    globalThis.document = {
-      body: { append() {} }, activeElement: null,
-      createElement(tag) {
-        assert.equal(tag, 'textarea');
-        return { value: '', style: {}, setAttribute() {},
-          select() { selected = this.value; }, remove() {} };
+    Object.defineProperty(globalThis, 'navigator', {
+      value: {
+        clipboard: {
+          writeText(text) {
+            copied.push(text);
+            return Promise.resolve();
+          },
+        },
       },
-      getSelection() { return { rangeCount: 0 }; },
-      execCommand(command) { assert.equal(command, 'copy'); copied.push(selected); return true; },
-    };
+      configurable: true,
+      writable: true,
+    });
     click(event__GT_edn({ type: 'click' }), (...args) => {
       assert.equal(args.length, 1); operations.push(args[0]);
     });
   } finally {
-    if (previousDocument) Object.defineProperty(globalThis, 'document', previousDocument);
-    else Reflect.deleteProperty(globalThis, 'document');
+    if (previousNavigator) Object.defineProperty(globalThis, 'navigator', previousNavigator);
+    else Reflect.deleteProperty(globalThis, 'navigator');
   }
   assert.deepEqual(copied, [':activity']);
   assert.equal(operations.length, 1);
@@ -206,8 +211,9 @@ test('renders the typed gallery and copies/selects an icon through its real clic
 });
 
 for (const [color, expected] of [
-  ['nil', 'blue'], ['false', 'blue'], [':red', 'red'], ['|#123456', '#123456'],
-  ['|', ''], ['0', '0'], ['true', 'true'], ['|蓝色😀', '蓝色😀'], ['12.5', '12.5'],
+  ['nil', 'currentColor'], ['false', 'currentColor'], [':blue', 'blue'], [':red', 'red'],
+  ['|#123456', '#123456'], ['|', 'currentColor'], ['0', '0'], ['true', 'true'],
+  ['|蓝色😀', '蓝色😀'], ['12.5', '12.5'],
 ]) {
   test(`preserves SVG color for ${color}`, () => {
     const options = parse_cirru_edn(`{} (:color ${color})`);
@@ -217,23 +223,54 @@ for (const [color, expected] of [
   });
 }
 
-test('preserves the unknown icon fallback and supplied class/style', () => {
+test('warns on unknown icon name while preserving fallback and supplied class/style', () => {
   const options = parse_cirru_edn('{} (:class-name |consumer-icon) (:style $ {} (:opacity 0.5))');
   const rendered = make_string(comp_icon('activity', options, null));
   assert.match(rendered, /consumer-icon/);
   assert.match(rendered, /opacity:0.5/);
-  const fallback = make_string(comp_icon('not-a-feather-icon', options, null));
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => { warnings.push(args.join(' ')); };
+  let fallback;
+  try {
+    fallback = make_string(comp_icon('not-a-feather-icon', options, null));
+  } finally {
+    console.warn = originalWarn;
+  }
   assert.match(fallback, /No icon: not-a-feather-icon/);
   assert.doesNotMatch(fallback, /<svg\b/);
+  assert.ok(warnings.some(msg => /\[respo-feather\] Unknown icon name: not-a-feather-icon/.test(msg)));
 });
 
 for (const color of ['({})', '([])', '(#{})']) {
-  test(`rejects collection color ${color} before SVG conversion`, () => {
-    const options = parse_cirru_edn(`{} (:color ${color})`);
-    assert.throws(() => comp_icon('activity', options, null),
+  test(`icon-color-text rejects collection color ${color}`, () => {
+    assert.throws(() => icon_color_text(parse_cirru_edn(color)),
       /\[Feather\/comp-icon\] expected color to be a text scalar/);
   });
 }
+
+test('decode-options warns and ignores invalid map option value types', () => {
+  const invalid = parse_cirru_edn(
+    '{} (:size |24px) (:color ({})) (:class-name 123) (:style |opacity:0.5) (:on-click |not-a-fn)'
+  );
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => { warnings.push(args.join(' ')); };
+  let html;
+  try {
+    html = make_string(comp_icon('activity', invalid, null));
+  } finally {
+    console.warn = originalWarn;
+  }
+  assert.match(html, /width="14" height="14"/);
+  assert.match(html, /color="currentColor"/);
+  for (const key of [':size', ':color', ':class-name', ':style', ':on-click']) {
+    assert.ok(
+      warnings.some(msg => msg.includes(`[respo-feather] Ignoring invalid option ${key}`)),
+      `expected warning for invalid ${key}, got: ${warnings.join(' | ')}`
+    );
+  }
+});
 
 test('rejects legacy flat style option keys instead of silently ignoring them', () => {
   const legacy = parse_cirru_edn('{} (:font-size 18) (:cursor :pointer) (:position :absolute)');

@@ -1,12 +1,12 @@
 {
-  "version": "0.6.33",
+  "version": "0.6.34",
   "dependencies": {
     "bottom-tip": "^0.1.5",
-    "copy-text-to-clipboard": "^3.2.2",
     "feather-icons": "^4.29.2"
   },
   "devDependencies": {
     "cirru-color": "^0.2.4",
+    "copy-text-to-clipboard": "^3.2.2",
     "dayjs": "^1.11.13",
     "vite": "8.3.1"
   },

@@ -7,7 +7,7 @@ Browse source in <a href="https://repo.calcit-lang.org/calcit-viewer/?repo=Respo
 
 ### 当前工具链与使用者影响
 
-当前版本 0.6.33 配对 **Calcit >= 0.80.1**、Respo **0.21.0**、JS-FFI **0.2.55**（Demo 使用 Reel **0.12.0**、UI **0.17.0**，采用 `reel.typed/bind-reel-states`、`respo.hooks/use-state` 搜索过滤与 `respo.hooks/use-scroll` + `respo-ui.comp/comp-sticky-bar` / `comp-back-top` 多态滚动 UI）。
+当前版本 0.6.34 配对 **Calcit >= 0.80.6**、Respo **0.22.0**、JS-FFI **0.2.59**（Demo 使用 Reel **0.12.1**、UI **0.18.0**，采用 `reel.typed/bind-reel-states`、`respo.hooks/use-state` 搜索过滤、`respo.hooks/write-clipboard-safe!` 剪贴板复制、`visibilitychange` 存档持久化与 `respo.hooks/use-scroll` + `respo-ui.comp/comp-sticky-bar` / `comp-back-top` 多态滚动 UI）。
 从源码构建时请同步工具链并重新生成 JS。图标库 API 和 Demo 存档格式保持原样。
 0.42.1 效果边界只影响 Demo（`feather.main/*` 补了 `:state` / `:io`），`feather.core` 的公开函数没有效果，调用方不用新增声明。
 
@@ -94,13 +94,11 @@ Node.js 24、Yarn 4.18.0、Vite 8.3.1 和原 npm 一小时隔离设置保持，�
 
 `comp-icon` 返回名义 `respo.schema/Component`。颜色先检查实际输入，
 再通过受检 union 的具体成员 `.to-string` 方法转换，不把开放值直接交给泛型
-ToString。nil、false、Unit 使用默认蓝色；String（含空字符串）、Tag、
-Number（含 0）、true 与 Symbol 保留各自文本。Map/List/Set 等非标量
-在调用 SVG API 前给出明确错误。
-
-旧版生成 JS 曾把空字符串和 0 也替换为蓝色；当前版本与 Calcit native
-合同对齐，两者现在保留原值。应用需要默认色时应传 nil 或省略 `:color`。
-原 class/style、点击处理、未知图标提示继续保留。
+ToString。省略 `:color`、`None`、`nil`、`false`、`Unit` 与空白字符串默认使用
+`currentColor`，使图标继承文本颜色并自然适配浅色/深色主题；显式传入的非空
+String、Tag、Number（含 0）、true 与 Symbol 保留各自文本。`decode-options`
+遇到 `:size`、`:color`、`:class-name`、`:style`、`:on-click` 的非法值类型或未知图标名时，
+通过 `respo.schema/warn-log!` 输出 `[respo-feather]` 告警并安全回退，不再静默吞掉选项。
 
 ### 开发验证
 
