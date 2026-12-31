@@ -619,7 +619,7 @@
                 typed/record-op updater @*reel action (generate-id!) (shared/now-ms)
           :schema $ quote $ Fn ResolvedOp
             -> $ typed/State schema/Op schema/DemoStore
-            :features :js-ffi :state
+            :features :io :js-ffi :state
         'on-control! $ %{} 'CodeEntry
           :doc "|Applies a Reel panel or shortcut Control to *reel."
           :code $ quote $ defn on-control! (control)
@@ -657,7 +657,7 @@
           :code $ quote $ defn reloaded-reel () (typed/refresh updater @*reel schema/store)
           :schema $ quote $ Fn
             -> $ typed/State schema/Op schema/DemoStore
-            :features :state
+            :features :io :state
         'render-app! $ %{} 'CodeEntry
           :code $ quote $ defn render-app! ()
             with-memo-frame $ fn () $ render!

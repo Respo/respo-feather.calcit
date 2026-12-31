@@ -1,28 +1,28 @@
 
 {} (:schema-version |1)
   :modules $ {}
-    |Respo/reel.calcit $ {} (:commit |513769986dcf539e99e1fe9294f3fff0686d16ab)
+    |Respo/reel.calcit $ {} (:commit |4f309008f3ff9cbedfeae2d8203b3e057143cb03)
       :ref-kind :tag
-      :reference |0.12.1
+      :reference |0.12.4
       :repository |Respo/reel.calcit
-      :dependencies $ {} (|Respo/respo.calcit |0.21.1)
-        |calcit-lang/js-ffi |0.2.55
-    |Respo/respo-router.calcit $ {} (:commit |a3eba262b2710e5bfb54c9277950010fd5768478)
+      :dependencies $ {} (|Respo/respo.calcit |0.24.0)
+        |calcit-lang/js-ffi |0.2.59
+    |Respo/respo-router.calcit $ {} (:commit |9e2fb5d77f14a53e16d692b252623e1c62793690)
       :ref-kind :tag
-      :reference |0.12.42
+      :reference |0.13.2
       :repository |Respo/respo-router.calcit
-      :dependencies $ {} (|Respo/respo.calcit |0.21.0)
-        |calcit-lang/js-ffi |0.2.55
-    |Respo/respo-ui.calcit $ {} (:commit |dd0f93059b729e195cda89ef09c82bd671c7f40b)
+      :dependencies $ {} (|Respo/respo.calcit |0.24.0)
+        |calcit-lang/js-ffi |0.2.59
+    |Respo/respo-ui.calcit $ {} (:commit |90beee563e4846496c83730d7b54f24c786c60cd)
       :ref-kind :tag
-      :reference |0.18.0
+      :reference |0.21.0
       :repository |Respo/respo-ui.calcit
-      :dependencies $ {} (|Respo/respo-router.calcit |0.12.42)
-        |Respo/respo.calcit |0.21.4
-        |calcit-lang/js-ffi |0.2.58
-    |Respo/respo.calcit $ {} (:commit |00eb4f347fc51271496fc60baadfc3fbba092c9e)
+      :dependencies $ {} (|Respo/respo-router.calcit |0.13.2)
+        |Respo/respo.calcit |0.24.0
+        |calcit-lang/js-ffi |0.2.59
+    |Respo/respo.calcit $ {} (:commit |1c9f628c36e3462f3bff8544e7efe2cd8d8cb690)
       :ref-kind :tag
-      :reference |0.22.0
+      :reference |0.24.0
       :repository |Respo/respo.calcit
       :dependencies $ {} $ |calcit-lang/js-ffi |0.2.59
     |calcit-lang/js-ffi $ {} (:commit |b51b44bbd8c320181953c46af0f351b81ff14390)
