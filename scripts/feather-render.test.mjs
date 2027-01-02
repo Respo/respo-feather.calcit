@@ -5,6 +5,7 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { $Enum2 } from '../js-out/$runtime.mjs';
 import { _$n__$M_, format_cirru_edn, get, init_tags, option_$o_unwrap, parse_cirru_edn } from '../js-out/calcit.core.mjs';
 import { comp_container, comp_icon_demo } from '../js-out/feather.comp.container.mjs';
 import { comp_icon, comp_i, icon_color_text } from '../js-out/feather.core.mjs';
@@ -290,7 +291,7 @@ test('gallery hooks filter icons with use-state and elevate comp-sticky-bar + co
   const tags = init_tags(['search', 'grid-scroll', 'scroll-flags']);
   const filteredStore = updater(
     store,
-    { __enum: 'feather.schema/Op', tag: 'states', fields: [[tags.search], 'ACTIVITY'] },
+    new $Enum2('feather.schema/Op', 'states', [tags.search], 'ACTIVITY'),
     'op-search',
     1
   );
@@ -301,7 +302,7 @@ test('gallery hooks filter icons with use-state and elevate comp-sticky-bar + co
 
   const emptyStore = updater(
     store,
-    { __enum: 'feather.schema/Op', tag: 'states', fields: [[tags.search], 'zzzz-no-such-icon'] },
+    new $Enum2('feather.schema/Op', 'states', [tags.search], 'zzzz-no-such-icon'),
     'op-empty',
     2
   );
@@ -311,14 +312,12 @@ test('gallery hooks filter icons with use-state and elevate comp-sticky-bar + co
 
   const scrolledStore = updater(
     filteredStore,
-    {
-      __enum: 'feather.schema/Op',
-      tag: 'states',
-      fields: [
-        [tags['grid-scroll'], tags['scroll-flags']],
-        { __struct: 'respo.hooks/ScrollFlags', 'near-bottom?': false, 'scrolled?': true },
-      ],
-    },
+    new $Enum2(
+      'feather.schema/Op',
+      'states',
+      [tags['grid-scroll'], tags['scroll-flags']],
+      { __struct: 'respo.hooks/ScrollFlags', 'near-bottom?': false, 'scrolled?': true }
+    ),
     'op-scroll',
     3
   );

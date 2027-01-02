@@ -511,13 +511,12 @@
             match opt
               (:none) None
               (:some raw)
-                if (nil? raw) None $ match
-                  try-decode-map-as raw $ quote Bool
+                match (try-decode-map-as raw Bool)
                   (:ok b)
                     if b (Some raw) None
                   (:err _)
                     match
-                      try-decode-map-as raw $ quote Unit
+                      try-decode-map-as raw $ Option Unit
                       (:ok _) None
                       (:err _) (Some raw)
           :schema $ quote $ Fn (Option T)
